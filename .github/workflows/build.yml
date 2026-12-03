@@ -1,0 +1,41 @@
+name: Build 3DS
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:      # lets you press "Run workflow" from your phone
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install 3DS libraries and tools
+        run: |
+          dkp-pacman -Syu --noconfirm
+          dkp-pacman -S --noconfirm 3ds-dev
+          apt-get update
+          apt-get install -y python3
+
+      - name: Generate cat model + texture
+        run: python3 tools/gen_cat.py
+
+      - name: Convert texture to 3DS format
+        run: |
+          mkdir -p romfs/gfx
+          tex3ds -f rgba -o romfs/gfx/cat.t3x gfx/cat.png
+
+      - name: Build .3dsx
+        run: make
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: TalkingCat-3dsx
+          path: talkingcat.3dsx
+          if-no-files-found: error
